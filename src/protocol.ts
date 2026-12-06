@@ -8,7 +8,18 @@ export type Eval =
 
 export type Color = "w" | "b";
 
-export type GameMove = { san: string; uci: string; fen: string; color: Color };
+export type GameMove = {
+  san: string;
+  uci: string;
+  /** Position after the move. */
+  fen: string;
+  color: Color;
+  /** Mover's remaining clock in seconds, from a PGN `[%clk h:mm:ss]` comment. */
+  clock?: number;
+};
+
+/** A move in an engine line, with the position it leads to. */
+export type LineMove = { san: string; uci: string; fen: string };
 
 export type StreamMsg =
   | { type: "game"; startFen: string; headers: Record<string, string>; moves: GameMove[]; depth: number }
@@ -16,8 +27,9 @@ export type StreamMsg =
       type: "eval";
       ply: number;
       eval: Eval;
-      best: { uci: string; san: string } | null;
-      pv: string[];
+      depth: number;
+      /** Engine's principal variation; pv[0] is its best move. Empty in terminal positions. */
+      pv: LineMove[];
     }
   | { type: "done" }
   | { type: "error"; message: string };

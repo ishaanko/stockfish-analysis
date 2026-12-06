@@ -1,10 +1,10 @@
 // Move judgements and accuracy, following lichess's published formulas
 // (lila: WinPercent, AccuracyPercent, Advice).
-import type { Color, Eval, GameMove } from "../protocol";
+import type { Color, Eval, GameMove, LineMove } from "../protocol";
 
 export type Judgement = "best" | "good" | "inaccuracy" | "mistake" | "blunder";
 
-export type PositionEval = { eval: Eval; best: { uci: string; san: string } | null; pv: string[] };
+export type PositionEval = { eval: Eval; depth: number; pv: LineMove[] };
 
 export type MoveReport = {
   judgement: Judgement;
@@ -13,7 +13,7 @@ export type MoveReport = {
   /** Centipawn loss for the mover, capped at 1000. */
   cpLoss: number;
   /** Engine's preferred move in the position before this move. */
-  best: { uci: string; san: string } | null;
+  best: LineMove | null;
 };
 
 export type PlayerSummary = {
@@ -70,8 +70,9 @@ export function judgeMoves(moves: GameMove[], evals: (PositionEval | undefined)[
     const sign = m.color === "w" ? 1 : -1;
     const clampCp = (e: Eval) => Math.max(-1000, Math.min(1000, evalToCp(e))) * sign;
     const cpLoss = Math.max(0, clampCp(before.eval) - clampCp(after.eval));
+    const best = before.pv[0] ?? null;
     const judgement: Judgement =
-      before.best?.uci === m.uci
+      best?.uci === m.uci
         ? "best"
         : winLoss >= 15
           ? "blunder"
@@ -80,7 +81,7 @@ export function judgeMoves(moves: GameMove[], evals: (PositionEval | undefined)[
             : winLoss >= 5
               ? "inaccuracy"
               : "good";
-    return { judgement, winLoss, cpLoss, best: before.best };
+    return { judgement, winLoss, cpLoss, best };
   });
 }
 
@@ -91,8 +92,8 @@ const stdDev = (xs: number[]) => {
 
 /**
  * Lichess game accuracy: per-move accuracies averaged two ways (weighted by
- * local eval volatility, and harmonic), then the two averaged. Needs every
- * position evaluated.
+ * local eval volatility, and harmonic), then the two averaged. `wins` has one
+ * entry per position, so moves.length + 1.
  */
 function gameAccuracy(wins: number[], moves: GameMove[]): Record<Color, number | null> {
   const size = Math.max(2, Math.min(8, Math.floor(moves.length / 10)));
@@ -120,8 +121,13 @@ export function summarize(
   evals: (PositionEval | undefined)[],
   reports: (MoveReport | undefined)[],
 ): Record<Color, PlayerSummary> {
-  const complete = evals.length === moves.length + 1 && evals.every(Boolean);
-  const acc = complete ? gameAccuracy(evals.map((e) => winPercent(e!.eval)), moves) : { w: null, b: null };
+  // Evals stream in order, so accuracy is computed live over the evaluated prefix.
+  const wins: number[] = [];
+  for (const e of evals) {
+    if (!e) break;
+    wins.push(winPercent(e.eval));
+  }
+  const acc = wins.length >= 2 ? gameAccuracy(wins, moves.slice(0, wins.length - 1)) : { w: null, b: null };
   const make = (color: Color): PlayerSummary => {
     const mine = reports.filter((r, i): r is MoveReport => !!r && moves[i]!.color === color);
     const counts: Record<Judgement, number> = { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
@@ -130,4 +136,16 @@ export function summarize(
     return { accuracy: acc[color], acpl, counts };
   };
   return { w: make("w"), b: make("b") };
+}
+
+export const isError = (j: Judgement | undefined) => j === "inaccuracy" || j === "mistake" || j === "blunder";
+
+/** Seconds spent on each move, from PGN clocks and TimeControl increment; undefined without clocks. */
+export function timeSpent(moves: GameMove[], headers: Record<string, string>): (number | undefined)[] {
+  const [base, inc] = (headers.TimeControl ?? "").split("+").map(Number);
+  return moves.map((m, i) => {
+    const prev = i >= 2 ? moves[i - 2]!.clock : base;
+    if (m.clock == null || prev == null || Number.isNaN(prev)) return undefined;
+    return Math.max(0, prev - m.clock + (inc || 0));
+  });
 }

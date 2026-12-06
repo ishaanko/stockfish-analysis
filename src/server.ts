@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import index from "./client/index.html";
 import { Engine, type UciScore } from "./engine";
-import type { AnalyzeRequest, Eval, GameMove, StreamMsg } from "./protocol";
+import type { AnalyzeRequest, Eval, GameMove, LineMove, StreamMsg } from "./protocol";
 
 const PORT = Number(process.env.PORT ?? 3434);
 const THREADS = Math.max(1, navigator.hardwareConcurrency - 2);
@@ -22,17 +22,30 @@ function parseGame(input: string) {
     }
   }
   const history = chess.history({ verbose: true });
-  const moves: GameMove[] = history.map((m) => ({ san: m.san, uci: m.lan, fen: m.after, color: m.color }));
+  const clocks = new Map(chess.getComments().map((c) => [c.fen, parseClock(c.comment)]));
+  const moves: GameMove[] = history.map((m) => ({
+    san: m.san,
+    uci: m.lan,
+    fen: m.after,
+    color: m.color,
+    clock: clocks.get(m.after),
+  }));
   return { headers: chess.getHeaders(), startFen: history[0]?.before ?? chess.fen(), moves };
 }
 
-/** Converts UCI moves to SAN starting from `fen`, stopping at the first illegal one. */
-function uciToSan(fen: string, uci: string[]): string[] {
+function parseClock(comment: string): number | undefined {
+  const m = comment.match(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/);
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : undefined;
+}
+
+/** Plays UCI moves from `fen`, stopping at the first illegal one. */
+function playLine(fen: string, uci: string[]): LineMove[] {
   const chess = new Chess(fen);
-  const out: string[] = [];
+  const out: LineMove[] = [];
   for (const u of uci) {
     try {
-      out.push(chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san);
+      const m = chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+      out.push({ san: m.san, uci: m.lan, fen: m.after });
     } catch {
       break;
     }
@@ -69,13 +82,13 @@ async function analyze(req: Request): Promise<Response> {
           const pos = new Chess(fen);
           if (pos.isCheckmate() || pos.isStalemate()) {
             const result = pos.isStalemate() ? "1/2-1/2" : pos.turn() === "w" ? "0-1" : "1-0";
-            emit({ type: "eval", ply, eval: { result }, best: null, pv: [] });
+            emit({ type: "eval", ply, eval: { result }, depth, pv: [] });
             continue;
           }
           const r = await engine.search(fen, depth);
-          const pv = uciToSan(fen, r.pv.slice(0, 10));
-          const best = r.bestmove ? { uci: r.bestmove, san: uciToSan(fen, [r.bestmove])[0] ?? r.bestmove } : null;
-          emit({ type: "eval", ply, eval: toWhitePov(r.score, pos.turn()), best, pv });
+          // Prefer the reported bestmove if the PV is missing or disagrees with it.
+          const uci = r.bestmove && r.pv[0] !== r.bestmove ? [r.bestmove] : r.pv.slice(0, 12);
+          emit({ type: "eval", ply, eval: toWhitePov(r.score, pos.turn()), depth, pv: playLine(fen, uci) });
         }
         emit({ type: "done" });
       } catch (e) {

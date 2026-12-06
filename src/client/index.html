@@ -1,40 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Game Analysis</title>
+    <link rel="icon" href="data:," />
     <link rel="stylesheet" href="../../node_modules/chessground/assets/chessground.base.css" />
     <link rel="stylesheet" href="../../node_modules/chessground/assets/chessground.cburnett.css" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <form id="input">
-      <textarea id="pgn" spellcheck="false" placeholder="Paste PGN or FEN"></textarea>
-      <div class="controls">
-        <label>Depth <input id="depth" type="number" min="8" max="30" value="18" /></label>
-        <button type="submit" id="go">Analyze</button>
-        <span id="status"></span>
-      </div>
-    </form>
-
-    <main>
-      <div class="board-col">
-        <div id="players-top" class="player"></div>
-        <div class="board-row">
-          <div id="bar"><div id="bar-fill"></div><span id="bar-label"></span></div>
-          <div id="board" class="cg-wrap"></div>
-        </div>
-        <div id="players-bottom" class="player"></div>
-      </div>
-      <div class="side">
-        <table id="summary"></table>
-        <div id="info"></div>
-        <div id="moves"></div>
-      </div>
-    </main>
-    <div id="graph"></div>
-
-    <script type="module" src="./app.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
   </body>
 </html>
