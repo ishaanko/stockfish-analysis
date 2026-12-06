@@ -106,3 +106,10 @@
 .cg-wrap coords.files coord {
   padding-right: 3px;
 }
+
+.cg-wrap cg-board square.last-move {
+  background-color: rgb(155 199 0 / 0.41);
+}
+.cg-wrap cg-board square.check {
+  background: radial-gradient(ellipse at center, rgb(255 0 0 / 1) 0%, rgb(231 0 0 / 1) 25%, rgb(169 0 0 / 0) 89%, rgb(158 0 0 / 0) 100%);
+}
