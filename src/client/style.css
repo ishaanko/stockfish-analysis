@@ -1,0 +1,150 @@
+:root {
+  --bg: #000;
+  --fg: #fff;
+  --dim: #8a8a8a;
+  --line: #222;
+  --best: #6cbf5a;
+  --inaccuracy: #e6c84f;
+  --mistake: #e8902c;
+  --blunder: #e04646;
+  --accent: #5b9bd5;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 12px 16px 24px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+button, input, textarea { font: inherit; color: inherit; }
+
+#input { display: flex; gap: 8px; margin-bottom: 12px; }
+#pgn {
+  flex: 1;
+  height: 56px;
+  resize: vertical;
+  background: #0b0b0b;
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+}
+.controls { display: flex; flex-direction: column; gap: 6px; min-width: 130px; }
+.controls input { width: 52px; background: #0b0b0b; border: 1px solid var(--line); padding: 2px 4px; }
+.controls button {
+  background: var(--fg);
+  color: var(--bg);
+  border: 0;
+  padding: 5px 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#status { color: var(--dim); }
+#status.error { color: var(--blunder); }
+
+main {
+  display: grid;
+  grid-template-columns: auto minmax(280px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+main { --size: min(calc(100vh - 330px), 58vw); }
+.board-row { display: flex; gap: 6px; }
+#board { width: var(--size); height: var(--size); }
+.player { height: 22px; display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+.player .acc { color: var(--dim); font-weight: 400; }
+
+/* Board squares, light top-left (a8). Each 25% tile holds 2x2 squares. */
+.cg-wrap cg-board {
+  background-image: repeating-conic-gradient(#8ca2ad 0 25%, #dee3e6 0 50%);
+  background-size: 25% 25%;
+}
+.cg-wrap coords { font-size: 10px; }
+
+#bar {
+  position: relative;
+  width: 14px;
+  height: var(--size);
+  background: #3a3a3a;
+  overflow: hidden;
+}
+#bar-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 50%;
+  background: #eee;
+  transition: height 0.2s ease-out;
+}
+#bar.flipped #bar-fill { top: 0; bottom: auto; }
+#bar-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 8px;
+  font-weight: 700;
+  color: #000;
+  bottom: 2px;
+}
+#bar-label.black { color: #fff; bottom: auto; top: 2px; }
+#bar.flipped #bar-label { bottom: auto; top: 2px; }
+#bar.flipped #bar-label.black { top: auto; bottom: 2px; }
+
+.side { display: flex; flex-direction: column; gap: 10px; min-width: 0; height: calc(var(--size, 600px) + 44px); }
+
+#summary { border-collapse: collapse; width: 100%; }
+#summary th, #summary td { padding: 2px 6px 2px 0; text-align: right; font-weight: 400; }
+#summary th:first-child, #summary td:first-child { text-align: left; }
+#summary thead th { color: var(--dim); }
+#summary td.big { font-size: 15px; font-weight: 700; }
+
+#info { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px 0; min-height: 64px; }
+#info .eval { font-size: 18px; font-weight: 700; margin-right: 8px; }
+#info .line { color: var(--dim); font-family: ui-monospace, Menlo, monospace; font-size: 12px; margin-top: 4px; }
+
+#moves {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 3.2em 1fr 1fr;
+  align-content: start;
+}
+#moves .num { color: var(--dim); padding: 2px 0; }
+#moves button {
+  display: flex;
+  justify-content: space-between;
+  background: none;
+  border: 0;
+  padding: 2px 6px;
+  text-align: left;
+  cursor: pointer;
+}
+#moves button:hover { background: #151515; }
+#moves button.cur { background: #1f3550; }
+#moves .ev { color: var(--dim); font-size: 11px; }
+
+.j-best { color: var(--best); }
+.j-inaccuracy { color: var(--inaccuracy); }
+.j-mistake { color: var(--mistake); }
+.j-blunder { color: var(--blunder); }
+
+#graph { margin-top: 14px; height: 140px; cursor: pointer; user-select: none; touch-action: none; }
+#graph svg { display: block; }
+
+@media (max-width: 760px) {
+  #input { flex-direction: column; }
+  .controls { flex-direction: row; align-items: center; }
+  main { grid-template-columns: 1fr; }
+  main { --size: calc(100vw - 52px); }
+  .side { height: auto; }
+  #moves { max-height: 320px; }
+}
